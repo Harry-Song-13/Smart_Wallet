@@ -1,2 +1,20 @@
-# Smart_Wallet
-Smart Wallet that is easy to use. Personal use only
+# Smart Wallet · 내 가계부 한도판
+
+뱅크샐러드 엑셀을 넣으면 자동으로 분류하고, 월·일별 한도와 빨간불을 보여주는 개인 가계부(설치형 웹앱)입니다.
+내역과 설정은 **휴대폰 안에만** 저장되고, 이 저장소에는 개인 숫자가 없습니다.
+
+- 앱 주소: https://harry-song-13.github.io/Smart_Wallet/
+
+## 폰에 설치
+- 안드로이드(Chrome): 주소 열기 → ⋮ → **앱 설치**(또는 홈 화면에 추가)
+- 아이폰(Safari): 주소 열기 → 공유 → **홈 화면에 추가**
+- 처음 열면 **설정·백업 파일 넣기** → `내_가계부_설정.json` 선택
+
+## (선택) 안드로이드 설치 파일(APK)
+pwabuilder.com 에 앱 주소 입력 → Package for stores → Android → Generate
+
+## 백업
+설정 탭 → **백업 파일 받기**. 새 폰에서 이 파일을 넣으면 그대로 복원됩니다.
+
+## 업데이트
+고친 파일을 Add file → Upload files 로 덮어쓰면, 앱을 다시 열 때 새 버전이 적용됩니다.
