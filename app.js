@@ -3,6 +3,7 @@ Object.assign(S, { view: "home", key: null, pending: null, pickDay: null, showAl
   lf: { period: "month", quick: "all", big: "", sub: "", dateTrip: false } });
 const Store = { timers: {} };
 const won = n => fmt(n) + "원";
+const short = n => Math.abs(n) >= 1000 ? (Math.round(n / 1000) / 10).toLocaleString("ko-KR") + "만" : fmt(n);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const toast = msg => { const t = document.getElementById("toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add("hidden"), 2800); };
 const uid = () => crypto.randomUUID?.() || String(Math.random()).slice(2);
@@ -332,7 +333,7 @@ function renderCal(){
   for (let i = 0; i < lead; i++) cells.push(`<div class="d out"></div>`);
   for (const r of P.rows){
     const cls = [r.st === "pace" || r.st === "over" ? "pace" : r.st === "caution" ? "caution" : "", r.st === "day" || (r.past && r.used > r.lim) ? "dayover" : "", r.today ? "today" : "", S.pickDay === r.ds ? "picked" : ""].join(" ");
-    cells.push(`<button class="d ${cls}" data-ds="${r.ds}" aria-label="${r.ds} 내역 보기"><span class="dn">${r.d.getDate()}${r.dateAmt ? ' <span style="color:var(--pink)">♥</span>' : ""}</span><span class="sp">${r.used ? fmt(r.used) : r.past ? "0" : ""}</span><span class="lm">${fmt(r.lim)}</span></button>`);
+    cells.push(`<button class="d ${cls}" data-ds="${r.ds}" aria-label="${r.ds} 내역 보기"><span class="dn">${r.d.getDate()}${r.dateAmt ? ' <span style="color:var(--pink)">♥</span>' : ""}</span><span class="sp">${r.used ? short(r.used) : r.past ? "0" : ""}</span><span class="lm">${short(r.lim)}</span></button>`);
   }
   const W = 640, H = 170, maxY = Math.max(P.limit, ...P.rows.map(r => r.cum)) * 1.05 || 1;
   const x = i => 34 + i * (W - 44) / Math.max(1, P.rows.length - 1), y = v => H - 22 - v / maxY * (H - 34);
@@ -345,7 +346,7 @@ function renderCal(){
   const pick = S.pickDay && P.rows.some(r => r.ds === S.pickDay) ? S.pickDay : null;
   M().innerHTML = `
   <section class="card">
-    <h2>${ymd(P.s)} ~ ${ymd(P.e)} · 칸: 사용액 / 그날 한도 · 날짜를 누르면 내역</h2>
+    <h2>${ymd(P.s)} ~ ${ymd(P.e)} · 칸: 쓴 돈 / 그날 한도 · 날짜 누르면 내역</h2>
     <div class="cal">${["일","월","화","수","목","금","토"].map(d => `<div class="h">${d}</div>`).join("")}${cells.join("")}</div>
     <div class="legend" style="margin-top:10px">
       <span style="--c:var(--bad-soft);">누적이 목표 초과(빨강)</span><span style="--c:var(--warn-soft)">주의</span>
