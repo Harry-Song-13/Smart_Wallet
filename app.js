@@ -593,7 +593,7 @@ function renderSettings(){
     <div id="fixT" class="fixlist">
       ${["소비", "저축"].map(kind => { const items = st.fixed.map((f, i) => [f, i]).filter(([f]) => (f.kind || "소비") === kind); if (!items.length) return "";
         return `<div class="fxhead"><span>${kind === "소비" ? "고정 지출" : "정기 저축"}</span><span class="n">${fmt(items.reduce((a, [f]) => a + (+f.amt || 0), 0))}</span></div>` + items.map(([f, i]) => { const subs = CAT[kind === "저축" ? SAVE_BIG : "고정비(참고)"].subs; return `<details class="fx" ${S.fxOpen === i ? "open" : ""} data-fx="${i}">
-        <summary><span class="fxn">${esc(f.name)}</span><span class="muted small">${f.day}일</span><span class="n">${fmt(f.amt)}</span></summary>
+        <summary><span><span class="fxn">${esc(f.name)}</span><span class="fxs">매월 ${f.day}일${f.sub && f.sub !== f.name ? " · " + esc(f.sub) : ""}</span></span><span class="n">${fmt(f.amt)}</span><span class="fxa" aria-hidden="true">›</span></summary>
         <div class="fxedit">
           <div class="row" style="flex-wrap:nowrap"><input data-i="${i}" data-k="name" value="${esc(f.name)}" aria-label="항목 이름"><button data-del="${i}" class="danger" aria-label="삭제" style="flex:none;white-space:nowrap">삭제</button></div>
           <div class="fixgrid">
