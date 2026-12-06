@@ -435,15 +435,14 @@ function openEdit(id){
   const ask = isAsk(t.m), trip = inTrip(t);
   const f = $("#dlgForm");
   f.innerHTML = `
-    <div class="row"><strong>${isNew ? "내역 추가" : "내역 수정"}</strong><span class="spacer"></span>${!isNew ? `<span class="chip">${esc(t.bt)}${t.bsBig ? " · 뱅샐 " + esc(t.bsBig) : ""}</span>` : ""}</div>
-    ${t.rule ? `<p class="note">분류 근거: ${esc(t.rule)}</p>` : ""}
-    <label for="eD">날짜<input id="eD" type="date" value="${t.d}" required></label>
-    <label for="eA">금액<span class="row" style="flex-wrap:nowrap"><input id="eA" type="number" inputmode="numeric" value="${t.a || ""}" required><button type="button" id="eNeg" title="부호 바꾸기" style="white-space:nowrap;flex:none">받은 돈 −</button></span></label>
-    ${t.bt === "이체" ? `<div class="row"><span class="small muted">이 이체는</span><label class="toggle" for="eOut"><input id="eOut" type="radio" name="dir" value="out" ${t.dir === "out" ? "checked" : ""}>내가 보낸 돈</label><label class="toggle" for="eIn"><input id="eIn" type="radio" name="dir" value="in" ${t.dir === "in" ? "checked" : ""}>내가 받은 돈</label></div>` : ""}
-    <label for="eM">내용(가맹점)<input id="eM" value="${esc(t.m)}" required></label>
+    <div class="row"><strong tabindex="-1" autofocus style="outline:none">${isNew ? "내역 추가" : "내역 수정"}</strong><span class="spacer"></span>${!isNew ? `<span class="chip">${esc(t.bt)}${t.bsBig ? " · 뱅샐 " + esc(t.bsBig) : ""}</span>` : ""}</div>
+    ${t.rule ? `<p class="small muted" style="margin:0">분류 근거 · ${esc(t.rule)}</p>` : ""}
+    <div class="erow"><input id="eD" type="date" value="${t.d}" required aria-label="날짜"><input id="eA" type="number" inputmode="numeric" value="${t.a || ""}" required aria-label="금액" placeholder="금액"><button type="button" id="eNeg" title="부호 바꾸기">받은 돈 −</button></div>
+    ${t.bt === "이체" ? `<div class="row small"><span class="muted">이 이체는</span><label class="toggle" for="eOut"><input id="eOut" type="radio" name="dir" value="out" ${t.dir === "out" ? "checked" : ""}>내가 보낸 돈</label><label class="toggle" for="eIn"><input id="eIn" type="radio" name="dir" value="in" ${t.dir === "in" ? "checked" : ""}>내가 받은 돈</label></div>` : ""}
+    <input id="eM" value="${esc(t.m)}" required aria-label="내용(가맹점)" placeholder="내용(가맹점)" style="font-weight:600">
     <div class="grid2">
-      <label for="eB">대분류<select id="eB"><option value="">대분류 선택</option>${CATS.map(c => `<option ${c.big === t.big ? "selected" : ""}>${esc(c.big)}</option>`).join("")}</select></label>
-      <label for="eS">소분류<select id="eS">${subOptions(t.big, t.sub)}</select></label>
+      <label for="eB" class="sr">대분류</label><select id="eB" aria-label="대분류"><option value="">대분류 선택</option>${CATS.map(c => `<option ${c.big === t.big ? "selected" : ""}>${esc(c.big)}</option>`).join("")}</select>
+      <select id="eS" aria-label="소분류">${subOptions(t.big, t.sub)}</select>
     </div>
     <label class="toggle" for="eDate"><input id="eDate" type="checkbox" ${t.date ? "checked" : ""}>여자친구와 (데이트로 전환)</label>
     <details class="more" ${t.ex || t.split > 1 || t.settle ? "open" : ""}><summary>더보기 · 한도 제외, 친구와 나눠 냄</summary>
@@ -456,9 +455,9 @@ function openEdit(id){
         <p class="small muted" id="eShare"></p>
       </div>
     </details>
-    <label for="eMemo">메모<input id="eMemo" value="${esc(t.memo)}"></label>
+    <input id="eMemo" value="${esc(t.memo)}" aria-label="메모" placeholder="메모">
     <label class="toggle" for="eLearn"><input id="eLearn" type="checkbox" ${ask || trip ? "" : "checked"} ${trip ? "disabled" : ""}>${ask ? "소분류만 학습 (매번 지정 가맹점이라 대분류는 매번 물어봐요)" : trip ? "출장 기간이라 학습하지 않아요" : "이 가맹점(지점 무관)은 다음부터 이렇게 분류 (학습)"}</label>
-    <p class="note" id="eHint"></p>
+    <p class="small muted" id="eHint" style="margin:0"></p>
     <div class="row">${isNew ? "" : `<button type="button" id="eDel" class="danger">삭제</button>`}<span class="spacer"></span><button type="button" id="eCancel">취소</button><button type="submit" class="primary">저장</button></div>`;
   const showShare = () => { const n = +$("#eSplit").value, a = +$("#eA").value; $("#eShare").textContent = n > 1 && a ? `내 몫 ${fmt(a / n)}원만 한도에 들어가고, ${fmt(a - a / n)}원은 ‘친구에게 받을 돈’으로 쌓여요. 받은 돈은 ‘정산 받은 돈’에 체크하세요.` : $("#eSettle").checked ? "정산 받은 돈은 한도에 영향 없이 ‘친구에게 받을 돈’에서 빠져요." : ""; };
   const hint = () => {
