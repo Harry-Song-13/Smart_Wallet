@@ -171,7 +171,7 @@ function chips(t){
   if (t.split > 1) c.push(`<span class="chip c-in">${t.split}명 · 내 몫 ${fmt(share(t))}</span>`);
   if (t.settle) c.push(`<span class="chip c-in">정산 받음</span>`);
   if (["학습", "규칙", "출장", "짝"].includes(t.src)) c.push(`<span class="chip c-learn">${t.src}</span>`);
-  if (t.pay) c.push(`<span>${esc(t.pay)}</span>`);
+  if (t.pay) c.push(`<span>${esc(shortPay(t.pay))}</span>`);
   if (t.memo) c.push(`<span>${esc(t.memo)}</span>`);
   return c.join("");
 }
@@ -181,6 +181,8 @@ function txButton(t){
 }
 function bindTx(root){ root.querySelectorAll(".tx[data-id]").forEach(b => b.onclick = () => openEdit(b.dataset.id)); }
 const sumA = list => list.reduce((a, t) => a + t.a, 0);
+// 결제수단 이름 줄이기: 카드끼리 구분되는 부분은 남김
+const shortPay = p => String(p || "").replace(/\((RF|KB Pay)\)|_비교통|체크카드|간편결제|우대통장/g, " ").replace(/\((머니|포인트)\)/g, " $1").replace(/\s+/g, " ").trim();
 
 /* ---------------- 홈 ---------------- */
 function renderHome(){
@@ -248,10 +250,8 @@ function renderHome(){
     <div class="meter"><i style="width:${pct}%;background:${P.status === "ok" ? "var(--accent)" : P.status === "caution" ? "var(--warn)" : "var(--bad)"}"></i><b style="left:${tpct}%"></b></div>
     <dl class="kv">
       <div><dt>남은 한도</dt><dd class="n ${P.limit - P.used < 0 ? "neg" : ""}">${fmt(P.limit - P.used)}</dd></div>
-      <div><dt>오늘까지 목표 누적</dt><dd class="n">${fmt(P.target)}</dd></div>
       <div><dt>페이스 여유(+)/초과(−)</dt><dd class="n ${P.target - P.used < 0 ? "neg" : "pos"}">${fmt(P.target - P.used)}</dd></div>
       <div><dt>내일부터 하루 가용</dt><dd class="n">${P.remainDays ? fmt(Math.max(0, P.limit - P.used) / P.remainDays) : "-"}</dd></div>
-      <div><dt>이대로면 월말 예상</dt><dd class="n ${P.forecast > P.limit ? "neg" : ""}">${fmt(P.forecast)}</dd></div>
       <div><dt>분류 확인 필요</dt><dd>${fix ? `<button id="goFix" class="chip c-un" style="border:0;cursor:pointer">${fix}건 정리하기</button>` : `<span class="muted">없음</span>`}</dd></div>
     </dl>
   </section>
@@ -286,7 +286,7 @@ function renderHome(){
     </dl>
   </section>
 
-  <section class="card">
+  ${claimNow || Math.round(claim.owed) || Math.round(fr.owed) ? `<section class="card">
     <h2>받을 돈</h2>
     <dl class="kv">
       <div><dt>이번 달 회사 선결제</dt><dd class="n">${fmt(claimNow)}</dd></div>
@@ -295,7 +295,7 @@ function renderHome(){
     </dl>
     ${claim.owed > claimNow + claimPrev + 1 ? `<p class="note" style="color:var(--bad)">회사에서 받을 돈이 이번 달+지난달 결제액보다 많아요. 청구를 빠뜨린 달이 있는지 확인하세요.</p>` : ""}
     ${fr.lent ? `<div class="row" style="margin-top:6px"><button id="goSplit">친구 정산 내역 보기</button></div>` : ""}
-  </section>
+  </section>` : ""}
 
   <section class="card">
     <h2>데이트</h2>
@@ -332,8 +332,9 @@ function renderCal(){
   const cells = [];
   for (let i = 0; i < lead; i++) cells.push(`<div class="d out"></div>`);
   for (const r of P.rows){
-    const cls = [r.st === "pace" || r.st === "over" ? "pace" : r.st === "caution" ? "caution" : "", r.st === "day" || (r.past && r.used > r.lim) ? "dayover" : "", r.today ? "today" : "", S.pickDay === r.ds ? "picked" : ""].join(" ");
-    cells.push(`<button class="d ${cls}" data-ds="${r.ds}" aria-label="${r.ds} 내역 보기"><span class="dn">${r.d.getDate()}${r.dateAmt ? ' <span style="color:var(--pink)">♥</span>' : ""}</span><span class="sp">${r.used ? short(r.used) : r.past ? "0" : ""}</span><span class="lm">${short(r.lim)}</span></button>`);
+    const day = !r.past ? "" : r.used > r.lim ? "over" : r.used > r.lim * S.settings.caution ? "near" : "good";
+    const cls = [day, r.today ? "today" : "", S.pickDay === r.ds ? "picked" : "", r.dateAmt ? "dated" : ""].join(" ");
+    cells.push(`<button class="d ${cls}" data-ds="${r.ds}" aria-label="${r.ds} 쓴 돈 ${fmt(r.used)}원, 한도 ${fmt(r.lim)}원"><span class="dn">${r.d.getDate()}${r.dateAmt ? '<i class="heart">♥</i>' : ""}</span><span class="sp">${r.past ? short(r.used) : ""}</span><span class="lm">${short(r.lim)}</span></button>`);
   }
   const W = 640, H = 170, maxY = Math.max(P.limit, ...P.rows.map(r => r.cum)) * 1.05 || 1;
   const x = i => 34 + i * (W - 44) / Math.max(1, P.rows.length - 1), y = v => H - 22 - v / maxY * (H - 34);
@@ -345,12 +346,9 @@ function renderCal(){
   const pick = S.pickDay && P.rows.some(r => r.ds === S.pickDay) ? S.pickDay : null;
   M().innerHTML = `
   <section class="card">
-    <h2>${ymd(P.s)} ~ ${ymd(P.e)} · 칸: 쓴 돈 / 그날 한도 · 날짜 누르면 내역</h2>
+    <h2>${String(Math.floor(S.key / 100)).slice(2)}년 ${S.key % 100}월${S.settings.startDay > 1 ? ` <span class="muted small">(${P.s.getMonth()+1}/${P.s.getDate()}~${P.e.getMonth()+1}/${P.e.getDate()})</span>` : ""}</h2>
     <div class="cal">${["일","월","화","수","목","금","토"].map(d => `<div class="h">${d}</div>`).join("")}${cells.join("")}</div>
-    <div class="legend" style="margin-top:10px">
-      <span style="--c:var(--bad-soft);">누적이 목표 초과(빨강)</span><span style="--c:var(--warn-soft)">주의</span>
-      <span style="--c:var(--orange)">그날 한도 초과(주황 숫자)</span><span style="--c:var(--pink)">♥ 데이트한 날</span>
-    </div>
+    <div class="legend" style="margin-top:10px"><span style="--c:var(--ok)">한도 안</span><span style="--c:var(--warn)">거의 다 씀</span><span style="--c:var(--bad)">그날 한도 초과</span><span style="--c:var(--pink)">♥ 데이트</span></div>
   </section>
   ${pick ? dayPanel(pick) : ""}
   <section class="card">
@@ -396,22 +394,27 @@ function renderList(){
   const byDay = {}; txs.forEach(t => (byDay[t.d] ||= []).push(t));
   const fixN = (f.period === "all" ? allTx() : periodStats(S.key).txs).filter(needsFix).length;
   const subs = CAT[f.big]?.subs || [];
+  const base = f.period === "all" ? allTx() : periodStats(S.key).txs;
+  const qs = [["all", "전체"], ["fix", `분류 필요 ${fixN}`], ["date", "데이트"], ["claim", "회사 청구"], ["split", "친구 정산"], ["trip", "출장"]]
+    .filter(([v]) => v === "all" || v === "fix" || v === f.quick || base.some({ date: t => eff(t).big === DATE_BIG, claim: t => eff(t).type === "청구", split: t => t.split > 1 || t.settle, trip: t => t.sub === TRIP_SUB || t.sub === ADV_SUB }[v]));
   M().innerHTML = `
   <section class="card">
-    <div class="grid2">
-      <label for="fPer">기간<select id="fPer"><option value="month">이번 달</option><option value="all">전체 기간</option></select></label>
-      <label for="fQ">보기<select id="fQ"><option value="all">전체</option><option value="fix">분류 필요 ${fixN}건</option><option value="date">데이트</option><option value="claim">회사 청구</option><option value="split">친구 정산</option><option value="trip">출장</option></select></label>
-      <label for="fB">대분류<select id="fB"><option value="">전체 대분류</option>${CATS.map(c => `<option ${c.big === f.big ? "selected" : ""}>${esc(c.big)}</option>`).join("")}</select></label>
-      <label for="fS">소분류<select id="fS" ${f.big ? "" : "disabled"}><option value="">전체 소분류</option>${subs.map(s => `<option ${s.n === f.sub ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select></label>
-    </div>
-    ${f.big === "여행" ? `<label class="toggle" for="fDT" style="margin-top:8px"><input id="fDT" type="checkbox" ${f.dateTrip ? "checked" : ""}>데이트 여행도 포함</label>` : ""}
+    <div class="row qrow">${qs.map(([v, l]) => `<button class="q ${f.quick === v ? "on" : ""} ${v === "fix" && fixN ? "warnq" : ""}" data-q="${v}">${l}</button>`).join("")}
+      <span class="spacer"></span><select id="fPer" aria-label="기간" style="width:auto"><option value="month">이번 달</option><option value="all">전체 기간</option></select></div>
+    <details class="more" ${f.big ? "open" : ""}><summary>대분류·소분류로 보기${f.big ? ` · <strong>${esc(f.big)}${f.sub ? " › " + esc(f.sub) : ""}</strong>` : ""}</summary>
+      <div class="grid2" style="margin-top:8px">
+        <label for="fB">대분류<select id="fB"><option value="">전체 대분류</option>${CATS.map(c => `<option ${c.big === f.big ? "selected" : ""}>${esc(c.big)}</option>`).join("")}</select></label>
+        <label for="fS">소분류<select id="fS" ${f.big ? "" : "disabled"}><option value="">전체 소분류</option>${subs.map(s => `<option ${s.n === f.sub ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select></label>
+      </div>
+      ${f.big === "여행" ? `<label class="toggle" for="fDT" style="margin-top:8px"><input id="fDT" type="checkbox" ${f.dateTrip ? "checked" : ""}>데이트 여행도 포함</label>` : ""}
+    </details>
     <div class="row" style="margin-top:10px"><span class="small">${txs.length}건 · 합계 <strong class="n">${fmt(sumA(txs))}</strong> · 한도 반영 <strong class="n">${fmt(txs.reduce((a, t) => a + counted(t), 0))}</strong></span>
-      <span class="spacer"></span>${f.big || f.quick !== "all" ? `<button id="fReset">필터 지우기</button>` : ""}<button id="addTx" class="primary">+ 직접 추가</button></div>
+      <span class="spacer"></span>${f.big || f.quick !== "all" ? `<button id="fReset">필터 지우기</button>` : ""}<button id="addTx" class="primary">+ 추가</button></div>
     <div class="list">${Object.entries(byDay).map(([d, list]) => `<div class="dayhead"><span>${f.period === "all" ? d.slice(2).replace(/-/g, "/") : d.slice(5).replace("-", "/")} ${"일월화수목금토"[parseD(d).getDay()]}</span><span class="n">${fmt(list.reduce((a, t) => a + counted(t), 0))}</span></div>${list.map(txButton).join("")}`).join("") || `<p class="muted small">표시할 내역이 없어요.</p>`}</div>
   </section>`;
-  $("#fPer").value = f.period; $("#fQ").value = f.quick;
+  $("#fPer").value = f.period;
   $("#fPer").onchange = e => { f.period = e.target.value; renderList(); };
-  $("#fQ").onchange = e => { f.quick = e.target.value; renderList(); };
+  M().querySelectorAll("[data-q]").forEach(b => b.onclick = () => { f.quick = b.dataset.q; renderList(); });
   $("#fB").onchange = e => { f.big = e.target.value; f.sub = ""; renderList(); };
   $("#fS").onchange = e => { f.sub = e.target.value; renderList(); };
   $("#fDT")?.addEventListener("change", e => { f.dateTrip = e.target.checked; renderList(); });
@@ -434,25 +437,25 @@ function openEdit(id){
   f.innerHTML = `
     <div class="row"><strong>${isNew ? "내역 추가" : "내역 수정"}</strong><span class="spacer"></span>${!isNew ? `<span class="chip">${esc(t.bt)}${t.bsBig ? " · 뱅샐 " + esc(t.bsBig) : ""}</span>` : ""}</div>
     ${t.rule ? `<p class="note">분류 근거: ${esc(t.rule)}</p>` : ""}
-    <div class="grid2">
-      <label for="eD">날짜<input id="eD" type="date" value="${t.d}" required></label>
-      <label for="eA">금액<span class="row" style="flex-wrap:nowrap"><input id="eA" type="number" inputmode="numeric" value="${t.a || ""}" required><button type="button" id="eNeg" title="부호 바꾸기" style="white-space:nowrap">받은 돈 −</button></span></label>
-    </div>
+    <label for="eD">날짜<input id="eD" type="date" value="${t.d}" required></label>
+    <label for="eA">금액<span class="row" style="flex-wrap:nowrap"><input id="eA" type="number" inputmode="numeric" value="${t.a || ""}" required><button type="button" id="eNeg" title="부호 바꾸기" style="white-space:nowrap;flex:none">받은 돈 −</button></span></label>
     ${t.bt === "이체" ? `<div class="row"><span class="small muted">이 이체는</span><label class="toggle" for="eOut"><input id="eOut" type="radio" name="dir" value="out" ${t.dir === "out" ? "checked" : ""}>내가 보낸 돈</label><label class="toggle" for="eIn"><input id="eIn" type="radio" name="dir" value="in" ${t.dir === "in" ? "checked" : ""}>내가 받은 돈</label></div>` : ""}
     <label for="eM">내용(가맹점)<input id="eM" value="${esc(t.m)}" required></label>
     <div class="grid2">
       <label for="eB">대분류<select id="eB"><option value="">대분류 선택</option>${CATS.map(c => `<option ${c.big === t.big ? "selected" : ""}>${esc(c.big)}</option>`).join("")}</select></label>
       <label for="eS">소분류<select id="eS">${subOptions(t.big, t.sub)}</select></label>
     </div>
-    <div class="row">
-      <label class="toggle" for="eDate"><input id="eDate" type="checkbox" ${t.date ? "checked" : ""}>여자친구와 (데이트로 전환)</label>
-      <label class="toggle" for="eEx"><input id="eEx" type="checkbox" ${t.ex ? "checked" : ""}>이번 달 한도에서 제외</label>
-    </div>
-    <div class="grid2">
-      <label for="eSplit">친구와 나눠 냄 (나 포함 인원, 혼자면 비움)<input id="eSplit" type="number" min="1" inputmode="numeric" value="${t.split || ""}" placeholder="예: 3"></label>
-      <label class="toggle" for="eSettle" style="align-self:end"><input id="eSettle" type="checkbox" ${t.settle ? "checked" : ""}>친구에게 정산 받은 돈</label>
-    </div>
-    <p class="small muted" id="eShare"></p>
+    <label class="toggle" for="eDate"><input id="eDate" type="checkbox" ${t.date ? "checked" : ""}>여자친구와 (데이트로 전환)</label>
+    <details class="more" ${t.ex || t.split > 1 || t.settle ? "open" : ""}><summary>더보기 · 한도 제외, 친구와 나눠 냄</summary>
+      <div style="display:grid;gap:10px;margin-top:8px">
+        <label class="toggle" for="eEx"><input id="eEx" type="checkbox" ${t.ex ? "checked" : ""}>이번 달 한도에서 제외</label>
+        <div class="grid2">
+          <label for="eSplit">친구와 나눠 냄 (나 포함 인원)<input id="eSplit" type="number" min="1" inputmode="numeric" value="${t.split || ""}" placeholder="예: 3"></label>
+          <label class="toggle" for="eSettle" style="align-self:end"><input id="eSettle" type="checkbox" ${t.settle ? "checked" : ""}>친구에게 정산 받은 돈</label>
+        </div>
+        <p class="small muted" id="eShare"></p>
+      </div>
+    </details>
     <label for="eMemo">메모<input id="eMemo" value="${esc(t.memo)}"></label>
     <label class="toggle" for="eLearn"><input id="eLearn" type="checkbox" ${ask || trip ? "" : "checked"} ${trip ? "disabled" : ""}>${ask ? "소분류만 학습 (매번 지정 가맹점이라 대분류는 매번 물어봐요)" : trip ? "출장 기간이라 학습하지 않아요" : "이 가맹점(지점 무관)은 다음부터 이렇게 분류 (학습)"}</label>
     <p class="note" id="eHint"></p>
@@ -541,11 +544,7 @@ function renderImport(){
     <div class="list" style="margin-top:8px">${p.fresh.slice(0, 40).map(t => `<div class="tx" style="cursor:default"><span class="m">${esc(t.d.slice(5))} ${esc(t.m)}</span><span class="a n">${fmt(t.a)}</span><span class="c">${chips(t)}</span></div>`).join("")}
     ${p.fresh.length > 40 ? `<p class="muted small">외 ${p.fresh.length - 40}건</p>` : ""}</div>
   </section>` : ""}
-  <section class="card">
-    <h2>엑셀 가계부로 옮기기</h2>
-    <p class="muted small">이 달 내역을 엑셀 ‘거래내역’ 시트 A~I열 순서(날짜·내용·금액·결제수단·데이트·대분류·소분류·한도제외·메모)로 복사해요.</p>
-    <div class="row"><button id="copyTsv">이 달 내역 복사</button><button id="dlCsv">CSV 내려받기</button></div>
-  </section>`;
+`;
   const handle = async file => {
     try{
       if (typeof XLSX === "undefined") throw new Error("엑셀 읽기 도구를 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.");
@@ -564,12 +563,6 @@ function renderImport(){
     const ks = p.fresh.map(t => periodKey(t.d)); if (ks.length) S.key = Math.max(...ks);
     toast(`${p.fresh.length}건 저장${p.dirFill.length ? ` · 방향 ${p.dirFill.length}건 채움` : ""}`); go("home");
   });
-  const tsv = () => periodStats(S.key).txs.map(t => [t.d, t.m, t.a, t.pay, t.date ? "Y" : "", t.big, t.sub, t.ex ? "Y" : "", t.memo].map(v => String(v ?? "").replace(/\t|\n/g, " ")).join("\t")).join("\n");
-  $("#copyTsv").onclick = async () => { try{ await navigator.clipboard.writeText(tsv()); toast("복사했어요. 엑셀 거래내역 빈 줄 A열에 붙여넣으세요"); }catch(e){ toast("복사가 막혔어요. CSV 내려받기를 써 주세요"); } };
-  $("#dlCsv").onclick = () => {
-    const head = "날짜,내용,금액,결제수단,데이트(Y),대분류,소분류,한도제외(Y),메모\n";
-    downloadFile(`가계부_${S.key}.csv`, "﻿" + head + tsv().split("\n").map(l => l.split("\t").map(v => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n"), "text/csv;charset=utf-8");
-  };
 }
 
 /* ---------------- 설정 ---------------- */
@@ -598,18 +591,32 @@ function renderSettings(){
   </section>
   <section class="card">
     <h2>고정비 · 정기 저축</h2>
-    <div class="scroll"><table id="fixT"><thead><tr><th>항목</th><th>일</th><th>금액</th><th>구분</th><th>소분류</th><th>받는 계좌(연결 시)</th><th></th></tr></thead><tbody>
-      ${st.fixed.map((f, i) => { const subs = CAT[f.kind === "저축" ? SAVE_BIG : "고정비(참고)"].subs; return `<tr><td><input data-i="${i}" data-k="name" value="${esc(f.name)}" aria-label="항목"></td>
-      <td><input data-i="${i}" data-k="day" type="number" value="${f.day}" style="width:54px" aria-label="납부일"></td>
-      <td><input data-i="${i}" data-k="amt" type="number" value="${f.amt}" style="width:100px" aria-label="금액"></td>
-      <td><select data-i="${i}" data-k="kind" aria-label="구분"><option ${f.kind === "소비" ? "selected" : ""}>소비</option><option ${f.kind === "저축" ? "selected" : ""}>저축</option></select></td>
-      <td><select data-i="${i}" data-k="sub" aria-label="소분류"><option value="">자동</option>${subs.map(s => `<option ${s.n === f.sub ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select></td>
-      <td><input data-i="${i}" data-k="account" value="${esc(f.account || "")}" placeholder="예: 청년미래적금" style="width:120px" aria-label="받는 계좌"></td>
-      <td><button data-del="${i}" class="danger" aria-label="삭제">×</button></td></tr>`; }).join("")}
-    </tbody></table></div>
+    <div id="fixT" class="fixlist">
+      ${st.fixed.map((f, i) => { const subs = CAT[f.kind === "저축" ? SAVE_BIG : "고정비(참고)"].subs; return `<div class="fixrow">
+        <div class="row" style="flex-wrap:nowrap"><input data-i="${i}" data-k="name" value="${esc(f.name)}" aria-label="항목 이름" style="font-weight:600"><button data-del="${i}" class="danger" aria-label="삭제">×</button></div>
+        <div class="fixgrid">
+          <label>일<input data-i="${i}" data-k="day" type="number" inputmode="numeric" value="${f.day}"></label>
+          <label>금액<input data-i="${i}" data-k="amt" type="number" inputmode="numeric" value="${f.amt}"></label>
+          <label>구분<select data-i="${i}" data-k="kind"><option ${f.kind === "소비" ? "selected" : ""}>소비</option><option ${f.kind === "저축" ? "selected" : ""}>저축</option></select></label>
+          <label>소분류<select data-i="${i}" data-k="sub"><option value="">자동</option>${subs.map(x => `<option ${x.n === f.sub ? "selected" : ""}>${esc(x.n)}</option>`).join("")}</select></label>
+        </div>
+        ${f.kind === "저축" ? `<label>받는 계좌 (뱅샐에 연결된 적금이면 이름 일부)<input data-i="${i}" data-k="account" value="${esc(f.account || "")}" placeholder="예: 청년미래적금"></label>` : ""}
+      </div>`; }).join("")}
+    </div>
     <div class="row" style="margin-top:8px"><button id="addFix">+ 고정비 추가</button></div>
     <p class="note">결제일 ±2일에 같은 금액이 나가면 이 항목으로 분류해요. ‘받는 계좌’를 적으면(뱅샐에 연결된 적금 등) 돈이 그 계좌로 들어온 쪽만 저축으로 세고, 보내는 쪽은 ‘내 돈 이동’이 돼요.</p>
   </section>
+  <section class="card">
+    <h2>대분류 월 예산 · 합계 <span class="n">${fmt(CATS.filter(c => c.type === "지출" && c.inLimit).reduce((a, c) => a + (+st.budgets[c.big] || 0), 0))}</span> / 한도 <span class="n">${fmt(pl.limit)}</span></h2>
+    <div class="grid2">${CATS.filter(c => c.type === "지출" && c.inLimit).map(c => `<label for="b-${esc(c.big)}">${esc(c.big)}<input id="b-${esc(c.big)}" data-b="${esc(c.big)}" type="number" value="${st.budgets[c.big] || 0}"></label>`).join("")}</div>
+  </section>
+  <section class="card">
+    <h2>백업 · 저장 위치</h2>
+    <p class="small muted">모든 내역과 설정은 이 폰 안에만 저장돼요(서버로 보내지 않음). 폰을 바꾸거나 앱을 지우기 전에 백업 파일을 받아 두세요.</p>
+    <div class="row"><button id="bkOut" class="primary">백업 파일 받기</button>
+    <label class="btn" for="bkIn" style="width:auto;color:inherit">설정·백업 파일 넣기<input id="bkIn" type="file" accept=".json,application/json" class="hidden"></label></div>
+    <p class="small muted" id="bkInfo">${lsGet("lastBackup") ? "마지막 백업: " + esc(lsGet("lastBackup")) : "아직 백업한 적 없어요"}</p>
+  </section>  <details class="adv" ${S.advOpen ? "open" : ""}><summary>고급 설정 · 카드 실적, 출장, 급여·금액 규칙, 학습</summary>
   <section class="card">
     <h2>기간 · 일별 한도</h2>
     <div class="grid3">
@@ -618,10 +625,6 @@ function renderSettings(){
       <label for="sWk">토·일 가중치<input id="sWk" type="number" step="0.1" value="${st.wkndW}"></label>
       <label for="sCau">주의 기준(%)<input id="sCau" type="number" value="${Math.round(st.caution * 100)}"></label>
     </div>
-  </section>
-  <section class="card">
-    <h2>대분류 월 예산 · 합계 <span class="n">${fmt(CATS.filter(c => c.type === "지출" && c.inLimit).reduce((a, c) => a + (+st.budgets[c.big] || 0), 0))}</span> / 한도 <span class="n">${fmt(pl.limit)}</span></h2>
-    <div class="grid2">${CATS.filter(c => c.type === "지출" && c.inLimit).map(c => `<label for="b-${esc(c.big)}">${esc(c.big)}<input id="b-${esc(c.big)}" data-b="${esc(c.big)}" type="number" value="${st.budgets[c.big] || 0}"></label>`).join("")}</div>
   </section>
   <section class="card">
     <h2>내 계좌·이름</h2>
@@ -692,14 +695,8 @@ function renderSettings(){
     <p class="small muted">규칙·고정비·급여 설정을 바꾼 뒤 누르면 모든 달을 다시 분류해요. 직접 고친 내역(수동)은 그대로 둬요.</p>
     <button id="reAll" class="primary">전체 다시 분류</button>
   </section>
-  <section class="card">
-    <h2>백업 · 저장 위치</h2>
-    <p class="small muted">모든 내역과 설정은 이 폰 안에만 저장돼요(서버로 보내지 않음). 폰을 바꾸거나 앱을 지우기 전에 백업 파일을 받아 두세요.</p>
-    <div class="row"><button id="bkOut" class="primary">백업 파일 받기</button>
-    <label class="btn" for="bkIn" style="width:auto;color:inherit">설정·백업 파일 넣기<input id="bkIn" type="file" accept=".json,application/json" class="hidden"></label></div>
-    <p class="small muted" id="bkInfo">${lsGet("lastBackup") ? "마지막 백업: " + esc(lsGet("lastBackup")) : "아직 백업한 적 없어요"}</p>
-  </section>`;
-  const re = () => renderSettings();
+  </details>`;
+  const re = () => { S.advOpen = $(".adv")?.open; const y = window.scrollY; renderSettings(); window.scrollTo(0, y); };
   $("#bkOut").onclick = () => { const d = ymd(new Date()); downloadFile(`가계부_백업_${d}.json`, backupJson(), "application/json"); lsSet("lastBackup", d); $("#bkInfo").textContent = "마지막 백업: " + d; };
   $("#bkIn").onchange = async e => { const f = e.target.files[0]; if (!f) return; try{ toast(applyFile(await readJsonFile(f))); S.key = periodKey(ymd(new Date())); re(); }catch(err){ toast(err.message || "파일을 읽지 못했어요"); } };
   const num = (id, k, f = v => v) => { $(id).onchange = e => { st[k] = f(Number(e.target.value)); save("settings"); re(); }; };

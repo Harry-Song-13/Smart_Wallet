@@ -267,15 +267,12 @@ function pairOverseas(rows){
 
 /* ---------- 전체 다시 분류 ---------- */
 function reclassifyAll(){
-  const rows = allTx(), ctx = buildCtx(rows); let n = 0;
-  for (const t of rows){
-    if (t.src === "수동" || t.src === "예전 분류") continue;
-    const before = t.big + "|" + t.sub + "|" + t.a + "|" + !!t.ask;
-    applyClass(t, classify0(t, ctx));
-    if (before !== t.big + "|" + t.sub + "|" + t.a + "|" + !!t.ask) n++;
-  }
+  const rows = allTx(), ctx = buildCtx(rows);
+  const sig = t => [t.big, t.sub, t.a, !!t.ask].join("|");
+  const before = new Map(rows.map(t => [t.id, sig(t)]));
+  for (const t of rows){ if (t.src === "수동" || t.src === "예전 분류") continue; applyClass(t, classify0(t, ctx)); }
   pairOverseas(rows);
-  return n;
+  return rows.filter(t => before.get(t.id) !== sig(t)).length;
 }
 
 /* ---------- 집계 ---------- */
