@@ -592,16 +592,19 @@ function renderSettings(){
   <section class="card">
     <h2>고정비 · 정기 저축</h2>
     <div id="fixT" class="fixlist">
-      ${st.fixed.map((f, i) => { const subs = CAT[f.kind === "저축" ? SAVE_BIG : "고정비(참고)"].subs; return `<div class="fixrow">
-        <div class="row" style="flex-wrap:nowrap"><input data-i="${i}" data-k="name" value="${esc(f.name)}" aria-label="항목 이름" style="font-weight:600"><button data-del="${i}" class="danger" aria-label="삭제">×</button></div>
-        <div class="fixgrid">
-          <label>일<input data-i="${i}" data-k="day" type="number" inputmode="numeric" value="${f.day}"></label>
-          <label>금액<input data-i="${i}" data-k="amt" type="number" inputmode="numeric" value="${f.amt}"></label>
-          <label>구분<select data-i="${i}" data-k="kind"><option ${f.kind === "소비" ? "selected" : ""}>소비</option><option ${f.kind === "저축" ? "selected" : ""}>저축</option></select></label>
-          <label>소분류<select data-i="${i}" data-k="sub"><option value="">자동</option>${subs.map(x => `<option ${x.n === f.sub ? "selected" : ""}>${esc(x.n)}</option>`).join("")}</select></label>
-        </div>
-        ${f.kind === "저축" ? `<label>받는 계좌 (뱅샐에 연결된 적금이면 이름 일부)<input data-i="${i}" data-k="account" value="${esc(f.account || "")}" placeholder="예: 청년미래적금"></label>` : ""}
-      </div>`; }).join("")}
+      ${["소비", "저축"].map(kind => { const items = st.fixed.map((f, i) => [f, i]).filter(([f]) => (f.kind || "소비") === kind); if (!items.length) return "";
+        return `<div class="fxhead"><span>${kind === "소비" ? "고정 지출" : "정기 저축"}</span><span class="n">${fmt(items.reduce((a, [f]) => a + (+f.amt || 0), 0))}</span></div>` + items.map(([f, i]) => { const subs = CAT[kind === "저축" ? SAVE_BIG : "고정비(참고)"].subs; return `<details class="fx" ${S.fxOpen === i ? "open" : ""} data-fx="${i}">
+        <summary><span class="fxn">${esc(f.name)}</span><span class="muted small">${f.day}일</span><span class="n">${fmt(f.amt)}</span></summary>
+        <div class="fxedit">
+          <div class="row" style="flex-wrap:nowrap"><input data-i="${i}" data-k="name" value="${esc(f.name)}" aria-label="항목 이름"><button data-del="${i}" class="danger" aria-label="삭제" style="flex:none;white-space:nowrap">삭제</button></div>
+          <div class="fixgrid">
+            <label>일<input data-i="${i}" data-k="day" type="number" inputmode="numeric" value="${f.day}"></label>
+            <label>금액<input data-i="${i}" data-k="amt" type="number" inputmode="numeric" value="${f.amt}"></label>
+            <label>구분<select data-i="${i}" data-k="kind"><option ${f.kind === "소비" ? "selected" : ""}>소비</option><option ${f.kind === "저축" ? "selected" : ""}>저축</option></select></label>
+            <label>소분류<select data-i="${i}" data-k="sub"><option value="">자동</option>${subs.map(x => `<option ${x.n === f.sub ? "selected" : ""}>${esc(x.n)}</option>`).join("")}</select></label>
+          </div>
+          ${kind === "저축" ? `<label>받는 계좌 (뱅샐에 연결된 적금이면 이름 일부)<input data-i="${i}" data-k="account" value="${esc(f.account || "")}" placeholder="예: 청년미래적금"></label>` : ""}
+        </div></details>`; }).join(""); }).join("")}
     </div>
     <div class="row" style="margin-top:8px"><button id="addFix">+ 고정비 추가</button></div>
     <p class="note">결제일 ±2일에 같은 금액이 나가면 이 항목으로 분류해요. ‘받는 계좌’를 적으면(뱅샐에 연결된 적금 등) 돈이 그 계좌로 들어온 쪽만 저축으로 세고, 보내는 쪽은 ‘내 돈 이동’이 돼요.</p>
@@ -706,9 +709,10 @@ function renderSettings(){
   lst("#sSelf", "selfNames"); lst("#sExcl", "excludeAccounts"); lst("#sAsk", "askExtra"); lst("#sTravel", "travelPays");
   const salary = () => { st.salary = { kw: $("#sKw").value.trim(), fromDay: +$("#sFrom").value, toDay: +$("#sTo").value, min: +$("#sMin").value, advMin: +$("#sAdv").value || Infinity }; if (!st.salary.kw) st.salary = null; save("settings"); toast("저장했어요 · 적용하려면 ‘전체 다시 분류’"); };
   ["#sKw", "#sFrom", "#sTo", "#sMin", "#sAdv"].forEach(id => $(id).onchange = salary);
+  M().querySelectorAll("details.fx > summary").forEach(sm => sm.onclick = () => { const d = sm.parentElement, i = +d.dataset.fx; S.fxOpen = d.open ? null : i; M().querySelectorAll("details.fx").forEach(o => o !== d && (o.open = false)); });
   M().querySelectorAll("#fixT [data-k]").forEach(el => el.onchange = e => { const i = +el.dataset.i, k = el.dataset.k; st.fixed[i][k] = ["name", "kind", "sub", "account"].includes(k) ? e.target.value : Number(e.target.value); if (k === "kind") st.fixed[i].sub = ""; save("settings"); re(); });
-  M().querySelectorAll("[data-del]").forEach(el => el.onclick = () => { st.fixed.splice(+el.dataset.del, 1); save("settings"); re(); });
-  $("#addFix").onclick = () => { st.fixed.push({ day: 1, name: "새 항목", amt: 0, kind: "소비", sub: "", account: "" }); save("settings"); re(); };
+  M().querySelectorAll("[data-del]").forEach(el => el.onclick = () => { st.fixed.splice(+el.dataset.del, 1); S.fxOpen = null; save("settings"); re(); });
+  $("#addFix").onclick = () => { st.fixed.push({ day: 1, name: "새 항목", amt: 0, kind: "소비", sub: "", account: "" }); S.fxOpen = st.fixed.length - 1; save("settings"); re(); };
   M().querySelectorAll("[data-b]").forEach(el => el.onchange = e => { st.budgets[el.dataset.b] = Number(e.target.value); save("settings"); re(); });
   const fillSubs = (bSel, sSel) => { $(sSel).innerHTML = `<option value="">(자동)</option>` + (CAT[$(bSel).value]?.subs || []).map(s => `<option>${esc(s.n)}</option>`).join(""); };
   $("#rB").onchange = () => fillSubs("#rB", "#rS"); fillSubs("#rB", "#rS");
