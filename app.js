@@ -231,7 +231,7 @@ function renderHome(){
       <dl class="kv"><div><dt>출장 중 쓴 돈</dt><dd class="n">${fmt(spent)} <span class="muted small">${tr.length}건</span></dd></div>
       <div><dt>선입금 받은 돈</dt><dd class="n pos">${fmt(got)}</dd></div>
       <div><dt>${got - spent >= 0 ? "남은 선입금(돌려줄 수도)" : "더 받을 돈"}</dt><dd class="n ${got - spent < 0 ? "neg" : ""}">${fmt(Math.abs(got - spent))}</dd></div></dl>
-      <p class="note">출장 기간의 지출은 자동으로 ‘출장 경비’가 되고 학습하지 않아요. 따로 찍힌 해외 수수료는 개인 금융비용으로 남겨요. 출발 전에 예약한 건은 직접 바꿔 주세요.</p>
+      <p class="note">출장 기간의 지출은 자동으로 ‘출장 경비’가 되고 학습하지 않아요. 따로 찍힌 해외 수수료는 개인 금융·기타로 남겨요. 출발 전에 예약한 건은 직접 바꿔 주세요.</p>
       <div class="row"><button id="tripList">출장 내역 보기</button><span class="spacer"></span><button id="tripEnd">정산 끝 (칸 숨기기)</button></div></section>`;
   }
 

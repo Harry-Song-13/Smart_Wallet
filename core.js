@@ -5,22 +5,22 @@ const CAT = Object.fromEntries(CATS.map(c => [c.big, c]));
 const SUBRULES = APP.SUBRULES, DEFAULT_SUB = APP.DEFAULT_SUB;
 const DATE_BIG = "연애·데이트", CLAIM_BIG = "회사 청구(선결제)", CLAIM_IN = "교통비 지원금 입금";
 const TRIP_SUB = "출장 경비", ADV_SUB = "출장비 선입금", SAVE_BIG = "저축·투자", MOVE_BIG = "내 돈 이동";
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 
 // 뱅크샐러드 대분류 → 내 분류 (규칙·학습에 안 걸릴 때만)
 const BS_MAP = {
-  "식비":["식비","외식(혼밥·식당)"], "카페/간식":["카페·간식","커피"], "카페·간식":["카페·간식","커피"],
-  "술/유흥":["친구·모임","친구 술자리"], "생활":["생활·살림","생필품"], "온라인쇼핑":["생활·살림",""],
-  "패션/쇼핑":["쇼핑·패션",""], "뷰티/미용":["뷰티·관리",""], "교통":["교통","대중교통(교통카드 충전)"],
+  "식비":["식비","외식(혼밥·식당)"], "카페/간식":["식비","커피"], "카페·간식":["식비","커피"],
+  "술/유흥":["친구·동료","친구 술자리"], "생활":["생활","생필품"], "온라인쇼핑":["생활",""],
+  "패션/쇼핑":["쇼핑·뷰티",""], "뷰티/미용":["쇼핑·뷰티",""], "교통":["교통","대중교통(교통카드 충전)"],
   "자동차":["교통","주유"], "주거/통신":["고정비(참고)",""], "의료/건강":["건강·운동",""],
-  "금융":["금융비용",""], "문화/여가":["취미·여가",""], "여행/숙박":["여행",""], "교육/학습":["자기계발",""],
-  "경조/선물":["경조사",""], "반려동물":["기타","기타 지출"]
+  "금융":["금융·기타",""], "문화/여가":["취미·자기계발",""], "여행/숙박":["여행",""], "교육/학습":["취미·자기계발",""],
+  "경조/선물":["가족·경조사",""], "반려동물":["금융·기타","기타 지출"]
 };
-const BS_SUB = {"커피/음료":["카페·간식","커피"],"베이커리":["카페·간식","디저트·베이커리"],"배달":["식비","배달·포장"],
+const BS_SUB = {"커피/음료":["식비","커피"],"베이커리":["식비","디저트·베이커리"],"배달":["식비","배달·포장"],
   "편의점":["식비","편의점"],"마트":["식비","장보기·식재료"],"택시":[CLAIM_BIG,"업무 택시"],"대중교통":["교통","대중교통(교통카드 충전)"],
-  "주유":["교통","주유"],"주차":["교통","주차·통행료"],"영화":["취미·여가","영화·공연(개인)"],"게임":["취미·여가","게임 캐시·충전"],
+  "주유":["교통","주유"],"주차":["교통","주차·통행료"],"영화":["취미·자기계발","영화·공연(개인)"],"게임":["취미·자기계발","게임 캐시·충전"],
   "숙박":["여행","숙소"],"숙박비":["여행","숙소"],"항공":["여행","항공"],"병원":["건강·운동","병원·진료"],"약국":["건강·운동","약국"],
-  "헤어":["뷰티·관리","헤어컷·펌"],"화장품":["뷰티·관리","스킨케어·화장품"],"의류":["쇼핑·패션",""],"신발":["쇼핑·패션","신발"]};
+  "헤어":["쇼핑·뷰티","헤어컷·펌"],"화장품":["쇼핑·뷰티","스킨케어·화장품"],"의류":["쇼핑·뷰티",""],"신발":["쇼핑·뷰티","신발"]};
 
 const DEFAULT_SETTINGS = {
   configured: false, dataVersion: DATA_VERSION,
@@ -330,7 +330,8 @@ function cardUsage(rows, ym){
 const OLD_SAVE = { "청년도약계좌": [SAVE_BIG, "청년미래적금"], "ISA": [SAVE_BIG, "ISA"], "코인": [SAVE_BIG, "주식·코인 투자"],
   "추가 주식 이체": [SAVE_BIG, "주식·코인 투자"], "유럽 여행 자금": [SAVE_BIG, "유럽 여행 자금"], "주택청약": [SAVE_BIG, "주택청약"],
   "내 계좌 간 이체·페이 충전": [MOVE_BIG, "내 계좌 간 이체"], "카드대금 결제": [MOVE_BIG, "카드대금 결제"] };
-const mapOld = (big, sub) => big === "저축·이체" ? (OLD_SAVE[sub] || [MOVE_BIG, "내 계좌 간 이체"]) : [big, sub];
+const merge = big => (APP.MERGE || {})[big] || big;
+const mapOld = (big, sub) => big === "저축·이체" ? (OLD_SAVE[sub] || [MOVE_BIG, "내 계좌 간 이체"]) : [merge(big), sub];
 function guessDir(t){
   if (t.bt !== "이체" || t.dir) return t.dir;
   if (t.big === "수입" || t.sub === CLAIM_IN) return "in";
@@ -339,24 +340,30 @@ function guessDir(t){
   return undefined;
 }
 function migrate(){
-  const st = S.settings; let removed = 0;
-  if ((st.dataVersion || 1) >= DATA_VERSION) return null;
-  st.fixed = (st.fixed || []).map(f => ({ ...f, name: f.name === "청년도약계좌" ? "청년미래적금" : f.name === "코인" ? "주식·코인 투자" : f.name }));
-  st.rules = (st.rules || []).map(r => { const [b, s] = mapOld(r[1], r[2]); return [r[0], b, s, r[3] || ""]; });
-  for (const k of Object.keys(S.months)){
-    const before = S.months[k].length;
-    S.months[k] = S.months[k].filter(t => !isExcludedPay(t.pay));
-    removed += before - S.months[k].length;
-    for (const t of S.months[k]){ t.dir = guessDir(t); [t.big, t.sub] = mapOld(t.big, t.sub); if (t.big && typeOf(t.big) === "지출") t.prev = [t.big, t.sub]; }
+  const st = S.settings, v = st.dataVersion || 1; let removed = 0;
+  if (v >= DATA_VERSION) return null;
+  if (v < 2){
+    st.fixed = (st.fixed || []).map(f => ({ ...f, name: f.name === "청년도약계좌" ? "청년미래적금" : f.name === "코인" ? "주식·코인 투자" : f.name }));
+    for (const k of Object.keys(S.months)){
+      const before = S.months[k].length;
+      S.months[k] = S.months[k].filter(t => !isExcludedPay(t.pay));
+      removed += before - S.months[k].length;
+      for (const t of S.months[k]){ t.dir = guessDir(t); [t.big, t.sub] = mapOld(t.big, t.sub); if (t.big && typeOf(t.big) === "지출") t.prev = [t.big, t.sub]; }
+    }
+    if (st.trip){ st.trips = [{ ...st.trip, done: false }]; delete st.trip; }
+  } else {
+    for (const t of allTx()) [t.big, t.sub] = mapOld(t.big, t.sub);
   }
+  // 대분류 이름 바꾸기·합치기(규칙·학습·예산 포함)
+  st.rules = (st.rules || []).map(r => { const [b, s] = mapOld(r[1], r[2]); return [r[0], b, s, r[3] || ""]; });
+  st.amountRules = (st.amountRules || []).map(r => ({ ...r, big: mapOld(r.big, r.sub)[0] }));
+  const B = {}; for (const [k, val] of Object.entries(st.budgets || {})){ const nk = merge(k); B[nk] = (B[nk] || 0) + (+val || 0); } st.budgets = B;
   const L = {}, LS = {};
-  for (const [k, v] of Object.entries(S.learned)){ const nk = rekey(k); if (nk.replace(/\*/g, "").length < 2) continue; L[nk] = mapOld(v[0], v[1]); }
-  for (const [k, v] of Object.entries(S.learnedSub)){ const [mk, big] = k.split("|"); const nk = rekey(mk); if (nk.replace(/\*/g, "").length < 2) continue; const [b, s] = mapOld(big, v); LS[nk + "|" + b] = s; }
+  for (const [k, val] of Object.entries(S.learned)){ const nk = v < 2 ? rekey(k) : k; if (nk.replace(/\*/g, "").length < 2) continue; L[nk] = mapOld(val[0], val[1]); }
+  for (const [k, val] of Object.entries(S.learnedSub)){ const [mk, big] = k.split("|"); const nk = v < 2 ? rekey(mk) : mk; if (nk.replace(/\*/g, "").length < 2) continue; const [b, sb] = mapOld(big, val); LS[nk + "|" + b] = sb; }
   S.learned = L; S.learnedSub = LS;
-  if (st.trip){ st.trips = [{ ...st.trip, done: false }]; delete st.trip; }
   st.dataVersion = DATA_VERSION;
   const changed = reclassifyAll();
-  // '매번 지정'이 된 예전 내역은 예전에 쓰던 지출 분류를 그대로 둠(새로 들어오는 것만 물어봄)
   for (const t of allTx()){ if (t.prev && t.src === "매번 지정"){ [t.big, t.sub] = t.prev; t.src = "예전 분류"; t.ask = false; t.rule = "예전 분류 유지(새 내역부터 매번 지정)"; t.a = signFor(t, t.big); } delete t.prev; }
   return { removed, changed };
 }
