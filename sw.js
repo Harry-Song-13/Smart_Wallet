@@ -1,6 +1,6 @@
 // 오프라인 지원: 앱 파일은 미리 저장, 외부 라이브러리·글꼴은 처음 받을 때 저장
-const CACHE = "smart-wallet-v1";
-const SHELL = ["./", "index.html", "data.js", "app.js", "manifest.webmanifest", "icons/icon.svg"];
+const CACHE = "smart-wallet-v2";
+const SHELL = ["./", "index.html", "data.js", "core.js", "app.js", "manifest.webmanifest", "icons/icon.svg"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
