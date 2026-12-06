@@ -342,7 +342,6 @@ function renderCal(){
   const used = pastRows.map((r, i) => `${x(i)},${y(r.cum)}`).join(" ");
   const last = pastRows[pastRows.length - 1];
   const ticks = [0, .5, 1].map(f => f * P.limit);
-  const stText = { over: "⛔ 월 한도 초과", pace: "목표 초과 페이스", day: "오늘 한도 초과", caution: "주의", ok: "안전", "": "" };
   const pick = S.pickDay && P.rows.some(r => r.ds === S.pickDay) ? S.pickDay : null;
   M().innerHTML = `
   <section class="card">
@@ -367,19 +366,9 @@ function renderCal(){
     </svg>
     <div class="legend"><span style="--c:var(--accent)">누적 사용</span><span style="--c:var(--muted)">누적 목표(점선)</span><span style="--c:var(--bad)">월 한도</span></div>
   </section>
-  <section class="card">
-    <h2>일별 표 · 줄을 누르면 그날 내역</h2>
-    <div class="scroll"><table>
-      <thead><tr><th>날짜</th><th>한도</th><th>사용</th><th>누적</th><th>누적 목표</th><th>여유</th><th>다음날 권장</th><th>상태</th></tr></thead>
-      <tbody>${P.rows.map(r => `<tr data-ds="${r.ds}" class="click ${r.st === "pace" || r.st === "over" ? "pace" : r.st === "caution" ? "caution" : ""}">
-        <td>${r.d.getMonth()+1}/${r.d.getDate()} ${"일월화수목금토"[r.d.getDay()]}</td><td class="n">${fmt(r.lim)}</td>
-        <td class="n" style="${r.past && r.used > r.lim ? "color:var(--orange);font-weight:700" : ""}">${r.past ? fmt(r.used) : ""}</td>
-        <td class="n">${r.past ? fmt(r.cum) : ""}</td><td class="n">${fmt(r.cumT)}</td>
-        <td class="n">${r.past ? fmt(r.cumT - r.cum) : ""}</td><td class="n">${r.past && r.next != null ? fmt(r.next) : ""}</td><td>${stText[r.st]}</td></tr>`).join("")}</tbody>
-    </table></div>
-  </section>`;
+`;
   const open = ds => { S.pickDay = ds; renderCal(); $("#dayPanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
-  M().querySelectorAll(".cal [data-ds], tr[data-ds]").forEach(el => el.onclick = () => open(el.dataset.ds));
+  M().querySelectorAll(".cal [data-ds]").forEach(el => el.onclick = () => open(el.dataset.ds));
   $("#dayClose")?.addEventListener("click", () => { S.pickDay = null; renderCal(); });
   if (pick) bindTx($("#dayPanel"));
 }

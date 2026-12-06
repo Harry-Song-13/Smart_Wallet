@@ -294,6 +294,7 @@ function share(tx){ return tx.split > 1 ? tx.a / tx.split : tx.a; }
 function autoEx(tx){ return hasAny(tx.pay, S.settings.travelPays); }
 function counted(tx){
   const e = eff(tx);
+  if (!tx.big && tx.bt === "이체") return 0; // 누구와 주고받은 돈인지 정하기 전까지는 한도에 안 넣음
   if (e.type !== "지출" || tx.ex || tx.settle || tx.cardOnly || autoEx(tx) || !(CAT[e.big]?.inLimit ?? true)) return 0;
   return share(tx);
 }
