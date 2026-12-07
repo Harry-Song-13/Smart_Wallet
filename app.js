@@ -161,7 +161,7 @@ function statusInfo(st){
 function chips(t){
   const e = eff(t); const c = [];
   if (!t.big) c.push(`<span class="chip c-un">${t.src === "매번 지정" ? "매번 지정 · 대분류 선택" : "분류 필요"}</span>`);
-  else c.push(`<span class="chip ${e.big === DATE_BIG ? "c-date" : e.type === "청구" ? "c-claim" : e.type === "수입" ? "c-in" : ""}">${esc(e.big)}${e.sub ? " · " + esc(e.sub) : ""}</span>`);
+  else c.push(`<span class="chip ${e.big === DATE_BIG ? "c-date" : e.type === "청구" ? "c-claim" : e.type === "수입" ? "c-in" : ""}">${esc(bigName(e.big))}${e.sub ? " · " + esc(e.sub) : ""}</span>`);
   if (t.big && t.ask) c.push(`<span class="chip c-un">확인</span>`);
   if (needsDir(t)) c.push(`<span class="chip c-un">보낸 돈? 받은 돈?</span>`);
   if (t.big && !t.sub) c.push(`<span class="chip c-un">소분류 선택</span>`);
@@ -180,6 +180,7 @@ function txButton(t){
   return `<button class="tx ${t.ask || needsDir(t) ? "askrow" : ""}" data-id="${t.id}"><span class="m">${esc(t.m)}</span><span class="a n ${inc || t.a < 0 ? "pos" : ""}">${inc ? "+" : ""}${fmt(t.a)}</span><span class="c">${chips(t)}</span></button>`;
 }
 function bindTx(root){ root.querySelectorAll(".tx[data-id]").forEach(b => b.onclick = () => openEdit(b.dataset.id)); }
+const bigName = b => String(b || "").replace(/\((선결제|참고)\)/, "");
 const sumA = list => list.reduce((a, t) => a + t.a, 0);
 // 결제수단 이름 줄이기: 카드끼리 구분되는 부분은 남김
 const shortPay = p => String(p || "").replace(/\((RF|KB Pay)\)|_비교통|체크카드|간편결제|우대통장/g, " ").replace(/\((머니|포인트)\)/g, " $1").replace(/\s+/g, " ").trim();
@@ -217,7 +218,7 @@ function renderHome(){
   const hidden = CATS.filter(c => c.type === "지출" && c.inLimit && !bigSpend[c.big]).length;
 
   // 카드 실적 (달력 기준 1일~말일)
-  const ym = ymd(new Date()).slice(0, 7);
+  const ym = `${Math.floor(S.key / 100)}-${pad(S.key % 100)}`;
   const cards = cardUsage(all, ym);
   const firstOpen = cards.find(c => c.used < c.target);
 
@@ -246,31 +247,33 @@ function renderHome(){
   </section>`) + `
   <section class="card hero">
     <div class="status ${cls}"><span class="dot"></span><span>${label}</span></div>
-    <div><div class="muted small">이번 달 한도 반영 지출</div><div class="big n">${fmt(P.used)}<span class="muted" style="font-size:16px"> / ${fmt(P.limit)}</span></div></div>
+    <div><div class="muted small">${P.remainDays ? "이번 달" : `${S.key % 100}월`} 쓴 돈 (한도 반영)</div><div class="big n">${fmt(P.used)}<span class="muted" style="font-size:16px"> / ${fmt(P.limit)}</span></div></div>
     <div class="meter"><i style="width:${pct}%;background:${P.status === "ok" ? "var(--accent)" : P.status === "caution" ? "var(--warn)" : "var(--bad)"}"></i><b style="left:${tpct}%"></b></div>
     <dl class="kv">
       <div><dt>남은 한도</dt><dd class="n ${P.limit - P.used < 0 ? "neg" : ""}">${fmt(P.limit - P.used)}</dd></div>
-      <div><dt>페이스 여유(+)/초과(−)</dt><dd class="n ${P.target - P.used < 0 ? "neg" : "pos"}">${fmt(P.target - P.used)}</dd></div>
-      <div><dt>내일부터 하루 가용</dt><dd class="n">${P.remainDays ? fmt(Math.max(0, P.limit - P.used) / P.remainDays) : "-"}</dd></div>
+      ${P.remainDays && P.used <= P.limit ? `<div><dt>목표 대비</dt><dd class="n ${P.target - P.used < 0 ? "neg" : "pos"}">${P.target - P.used < 0 ? "" : "+"}${fmt(P.target - P.used)}</dd></div>
+      <div><dt>내일부터 하루</dt><dd class="n">${fmt(Math.max(0, P.limit - P.used) / P.remainDays)}</dd></div>` : ""}
       <div><dt>분류 확인 필요</dt><dd>${fix ? `<button id="goFix" class="chip c-un" style="border:0;cursor:pointer">${fix}건 정리하기</button>` : `<span class="muted">없음</span>`}</dd></div>
     </dl>
   </section>
 
-  ${cards.length ? `<section class="card"><h2>카드 실적 · ${ym.slice(5)}월 1일~말일</h2><div class="budget">
-    ${cards.map(c => `<div class="brow ${c.used >= c.target ? "" : c === firstOpen ? "warn" : ""}"><span class="lab">${esc(c.name || c.match)}</span>
-      <div class="meter"><i style="width:${Math.min(100, c.used / c.target * 100)}%;${c.used >= c.target ? "background:var(--ok)" : ""}"></i></div>
-      <span class="n small" style="text-align:right">${fmt(c.used)} / ${fmt(c.target)}</span></div>`).join("")}</div>
-    <p class="note">${firstOpen ? `지금은 <strong>${esc(firstOpen.name || firstOpen.match)}</strong>부터 채우세요 · ${fmt(firstOpen.target - firstOpen.used)}원 남음` : "이번 달 실적 다 채웠어요"}</p></section>` : ""}
+  ${cards.length ? `<section class="card"><h2>카드 실적 · ${S.key % 100}월</h2><div class="bars">
+    ${cards.map(c => { const done = c.used >= c.target; return `<div class="gbar ${done ? "done" : c === firstOpen ? "next" : ""}">
+      <div class="bt"><span class="bn">${esc(c.name || c.match)}${done ? ' <span class="okmark">✓ 완료</span>' : ""}</span><span class="n"><strong>${fmt(c.used)}</strong><span class="muted"> / ${short(c.target)}</span></span></div>
+      <div class="meter"><i style="width:${Math.min(100, Math.max(0, c.used) / c.target * 100)}%"></i></div></div>`; }).join("")}</div>
+    ${firstOpen ? `<p class="small muted" style="margin:8px 0 0">지금은 <strong style="color:var(--ink)">${esc(firstOpen.name || firstOpen.match)}</strong>부터 · ${fmt(firstOpen.target - firstOpen.used)}원 남음</p>` : ""}</section>` : ""}
 
   <section class="card">
-    <h2>대분류별 지출 (한도 반영) · 탭하면 소분류</h2>
-    <div class="cats">${cats.map(c => { const u = bigSpend[c.big] || 0, b = +st.budgets[c.big] || 0, p = b ? u / b : 0;
+    <h2>대분류별 지출 · 누르면 소분류</h2>
+    <div class="cats">${cats.map(c => { const u = bigSpend[c.big] || 0, b = +st.budgets[c.big] || 0, p = b ? u / b : 0, pv = prevBig[c.big] || 0;
       const subs = Object.entries(subSpend).filter(([k]) => k.startsWith(c.big + "|")).sort((a, b) => b[1] - a[1]);
-      return `<details class="cat"><summary><div class="brow ${b && u > b ? "over" : b && p >= st.caution ? "warn" : ""}"><span class="lab">${esc(c.big)}</span>
+      const cls = b && u > b ? "over" : b && p >= st.caution ? "warn" : "";
+      return `<details class="cat gbar ${cls}"><summary>
+        <div class="bt"><span class="bn">${esc(c.big)}<span class="chev">›</span></span><span class="n"><strong>${fmt(u)}</strong>${b ? `<span class="muted"> / ${short(b)}</span>` : ""}</span></div>
         <div class="meter"><i style="width:${b ? Math.min(100, p * 100) : 0}%"></i></div>
-        <span class="n small" style="text-align:right">${fmt(u)}${b ? " / " + fmt(b) : ""}${prevBig[c.big] ? `<br><span class="muted">전월 ${fmt(prevBig[c.big])}</span>` : ""}</span></div></summary>
+        ${pv || (b && u > b) ? `<div class="bs">${b && u > b ? `<span class="neg">${fmt(u - b)} 초과</span>` : ""}${pv ? `<span>전월 ${fmt(pv)}</span>` : ""}</div>` : ""}</summary>
         <div class="subs">${subs.map(([k, v]) => `<button class="subrow" data-big="${esc(c.big)}" data-sub="${esc(k.split("|")[1])}"><span>${esc(k.split("|")[1])}</span><span class="n">${fmt(v)}</span></button>`).join("") || `<p class="muted small">이번 달 지출 없음</p>`}
-        <button class="subrow link" data-big="${esc(c.big)}" data-sub=""><span>${esc(c.big)} 내역 전체 보기 →</span><span></span></button></div></details>`; }).join("") || `<p class="muted small">이 달 지출이 아직 없어요.</p>`}</div>
+        <button class="subrow link" data-big="${esc(c.big)}" data-sub=""><span>${esc(c.big)} 내역 보기 →</span><span></span></button></div></details>`; }).join("") || `<p class="muted small">이 달 지출이 아직 없어요.</p>`}</div>
     ${hidden || S.showAllCats ? `<div class="row" style="margin-top:8px"><button id="allCats">${S.showAllCats ? "쓴 대분류만 보기" : `전체 대분류 보기 (+${hidden})`}</button></div>` : ""}
   </section>
 
@@ -400,7 +403,7 @@ function renderList(){
   M().innerHTML = `
   <section class="card">
     <div class="row qrow">${qs.map(([v, l]) => `<button class="q ${f.quick === v ? "on" : ""} ${v === "fix" && fixN ? "warnq" : ""}" data-q="${v}">${l}</button>`).join("")}
-      <span class="spacer"></span><select id="fPer" aria-label="기간" style="width:auto"><option value="month">이번 달</option><option value="all">전체 기간</option></select></div>
+</div>
     <details class="more" ${f.big ? "open" : ""}><summary>대분류·소분류로 보기${f.big ? ` · <strong>${esc(f.big)}${f.sub ? " › " + esc(f.sub) : ""}</strong>` : ""}</summary>
       <div class="grid2" style="margin-top:8px">
         <label for="fB">대분류<select id="fB"><option value="">전체 대분류</option>${CATS.map(c => `<option ${c.big === f.big ? "selected" : ""}>${esc(c.big)}</option>`).join("")}</select></label>
@@ -408,8 +411,8 @@ function renderList(){
       </div>
       ${f.big === "여행" ? `<label class="toggle" for="fDT" style="margin-top:8px"><input id="fDT" type="checkbox" ${f.dateTrip ? "checked" : ""}>데이트 여행도 포함</label>` : ""}
     </details>
-    <div class="row" style="margin-top:10px"><span class="small">${txs.length}건 · 합계 <strong class="n">${fmt(sumA(txs))}</strong> · 한도 반영 <strong class="n">${fmt(txs.reduce((a, t) => a + counted(t), 0))}</strong></span>
-      <span class="spacer"></span>${f.big || f.quick !== "all" ? `<button id="fReset">필터 지우기</button>` : ""}<button id="addTx" class="primary">+ 추가</button></div>
+    <div class="row sumrow"><span class="small" style="white-space:nowrap">${txs.length}건 · <strong class="n">${fmt(txs.reduce((a, t) => a + counted(t), 0))}</strong></span>
+      <span class="spacer"></span>${f.big || f.quick !== "all" ? `<button id="fReset" class="q">필터 지우기</button>` : ""}<select id="fPer" aria-label="기간" class="mini"><option value="month">이번 달</option><option value="all">전체 기간</option></select><button id="addTx" class="q" aria-label="내역 직접 추가">+ 추가</button></div>
     <div class="list">${Object.entries(byDay).map(([d, list]) => `<div class="dayhead"><span>${f.period === "all" ? d.slice(2).replace(/-/g, "/") : d.slice(5).replace("-", "/")} ${"일월화수목금토"[parseD(d).getDay()]}</span><span class="n">${fmt(list.reduce((a, t) => a + counted(t), 0))}</span></div>${list.map(txButton).join("")}`).join("") || `<p class="muted small">표시할 내역이 없어요.</p>`}</div>
   </section>`;
   $("#fPer").value = f.period;
@@ -456,7 +459,7 @@ function openEdit(id){
       </div>
     </details>
     <input id="eMemo" value="${esc(t.memo)}" aria-label="메모" placeholder="메모">
-    <label class="toggle" for="eLearn"><input id="eLearn" type="checkbox" ${ask || trip ? "" : "checked"} ${trip ? "disabled" : ""}>${ask ? "소분류만 학습 (매번 지정 가맹점이라 대분류는 매번 물어봐요)" : trip ? "출장 기간이라 학습하지 않아요" : "이 가맹점(지점 무관)은 다음부터 이렇게 분류 (학습)"}</label>
+    <label class="toggle" for="eLearn"><input id="eLearn" type="checkbox" ${ask || trip ? "" : "checked"} ${trip ? "disabled" : ""}>${ask ? "소분류만 학습 (매번 지정 가맹점이라 대분류는 매번 물어봐요)" : trip ? "출장 기간이라 학습하지 않아요" : "다음에도 이 가맹점은 이렇게 분류 (학습)"}</label>
     <p class="small muted" id="eHint" style="margin:0"></p>
     <div class="row">${isNew ? "" : `<button type="button" id="eDel" class="danger">삭제</button>`}<span class="spacer"></span><button type="button" id="eCancel">취소</button><button type="submit" class="primary">저장</button></div>`;
   const showShare = () => { const n = +$("#eSplit").value, a = +$("#eA").value; $("#eShare").textContent = n > 1 && a ? `내 몫 ${fmt(a / n)}원만 한도에 들어가고, ${fmt(a - a / n)}원은 ‘친구에게 받을 돈’으로 쌓여요. 받은 돈은 ‘정산 받은 돈’에 체크하세요.` : $("#eSettle").checked ? "정산 받은 돈은 한도에 영향 없이 ‘친구에게 받을 돈’에서 빠져요." : ""; };
@@ -574,19 +577,18 @@ function renderSettings(){
   const sr = st.salary || {};
   M().innerHTML = `
   <section class="card">
-    <h2>월 목표 → 변동지출 한도</h2>
+    <h2>월 목표</h2>
     <div class="grid2">
-      <label for="sInc">월 급여(실수령, 계획값)<input id="sInc" type="number" value="${st.income}"></label>
-      <label for="sAvail">월 가용 비용 (직접 상한, 0이면 미사용)<input id="sAvail" type="number" value="${st.available}"></label>
+      <label for="sInc">월 급여(실수령)<input id="sInc" type="number" inputmode="numeric" value="${st.income}"></label>
+      <label for="sAvail">쓸 돈 상한(선택)<input id="sAvail" type="number" inputmode="numeric" value="${st.available}" placeholder="0 = 안 씀"></label>
     </div>
-    <dl class="kv" style="margin-top:10px">
-      <div><dt>고정비(소비)</dt><dd class="n">${fmt(pl.fixC)}</dd></div>
-      <div><dt>저축·투자</dt><dd class="n">${fmt(pl.fixS)}</dd></div>
-      <div><dt>급여 기준 계산값</dt><dd class="n">${fmt(pl.calc)}</dd></div>
-      <div><dt>▶ 월 한도</dt><dd class="n">${fmt(pl.limit)}</dd></div>
-      <div><dt>저축률</dt><dd class="n">${st.income ? Math.round(pl.fixS / st.income * 100) : 0}%</dd></div>
-    </dl>
-    <p class="note">한도 = 급여 기준 계산값과 직접 정한 가용 비용 중 작은 쪽.</p>
+    <div class="calc">
+      <div><span>월 급여</span><span class="n">${fmt(st.income)}</span></div>
+      <div><span>− 고정 지출</span><span class="n">${fmt(pl.fixC)}</span></div>
+      <div><span>− 정기 저축 <span class="muted">(저축률 ${st.income ? Math.round(pl.fixS / st.income * 100) : 0}%)</span></span><span class="n">${fmt(pl.fixS)}</span></div>
+      ${st.available > 0 && st.available < pl.calc ? `<div class="muted"><span>= ${fmt(pl.calc)} → 상한 적용</span><span></span></div>` : ""}
+      <div class="tot"><span>월 한도</span><span class="n">${fmt(pl.limit)}</span></div>
+    </div>
   </section>
   <section class="card">
     <h2>고정비 · 정기 저축</h2>
@@ -618,7 +620,7 @@ function renderSettings(){
     <div class="row"><button id="bkOut" class="primary">백업 파일 받기</button>
     <label class="btn" for="bkIn" style="width:auto;color:inherit">설정·백업 파일 넣기<input id="bkIn" type="file" accept=".json,application/json" class="hidden"></label></div>
     <p class="small muted" id="bkInfo">${lsGet("lastBackup") ? "마지막 백업: " + esc(lsGet("lastBackup")) : "아직 백업한 적 없어요"}</p>
-  </section>  <details class="adv" ${S.advOpen ? "open" : ""}><summary>고급 설정 · 카드 실적, 출장, 급여·금액 규칙, 학습</summary>
+  </section>  <details class="adv" ${S.advOpen ? "open" : ""}><summary>고급 설정 <span class="small" style="font-weight:400">· 카드 실적, 출장, 규칙, 학습</span></summary>
   <section class="card">
     <h2>기간 · 일별 한도</h2>
     <div class="grid3">
@@ -685,12 +687,12 @@ function renderSettings(){
   <section class="card">
     <h2>기본 규칙 ${RULES0.length}개 · 끈 것 ${off.size}개</h2>
     <input id="rQ" placeholder="키워드·분류로 찾기" value="${esc(S.ruleQ)}" aria-label="기본 규칙 찾기">
-    <div class="list rules">${shown.map(r => `<div class="row small" style="padding:5px 0;border-top:1px solid var(--line);${off.has(r[0]) ? "opacity:.45" : ""}"><span>‘${esc(r[0].replace(/^re:/, "패턴 "))}’ → ${esc(r[1])}${r[2] ? " · " + esc(r[2]) : ""}${r[3] === "in" ? ' <span class="muted">(받은 돈만)</span>' : r[3] === "tr" ? ' <span class="muted">(이체만)</span>' : ""}</span><span class="spacer"></span><button data-tog="${esc(r[0])}">${off.has(r[0]) ? "켜기" : "끄기"}</button></div>`).join("")}</div>
+    <div class="list rules">${!q ? `<p class="muted small" style="margin:6px 0 0">찾을 키워드를 입력하면 규칙이 나와요.</p>` : shown.slice(0, 60).map(r => `<div class="row small" style="padding:5px 0;border-top:1px solid var(--line);${off.has(r[0]) ? "opacity:.45" : ""}"><span>‘${esc(r[0].replace(/^re:/, "패턴 "))}’ → ${esc(r[1])}${r[2] ? " · " + esc(r[2]) : ""}${r[3] === "in" ? ' <span class="muted">(받은 돈만)</span>' : r[3] === "tr" ? ' <span class="muted">(이체만)</span>' : ""}</span><span class="spacer"></span><button data-tog="${esc(r[0])}">${off.has(r[0]) ? "켜기" : "끄기"}</button></div>`).join("") || `<p class="muted small">찾는 규칙이 없어요.</p>`}</div>
     <p class="note">키워드가 여러 개 걸리면 이름 앞쪽에 나온 것 → 더 긴 것이 이겨요. 이름 끝의 ‘○○점’과 괄호 안 글자는 비교하지 않아요.</p>
   </section>
   <section class="card">
-    <h2>학습한 가맹점 ${Object.keys(S.learned).length}개 · 소분류 학습 ${Object.keys(S.learnedSub).length}개</h2>
-    <div class="list">${Object.entries(S.learned).map(([k, v]) => `<div class="row small" style="padding:6px 0;border-top:1px solid var(--line)"><span>${esc(k)} → ${esc(v[0])}${v[1] ? " · " + esc(v[1]) : ""}</span><span class="spacer"></span><button data-ldel="${esc(k)}" class="danger">잊기</button></div>`).join("") || `<p class="muted small">내역에서 분류를 고치면 여기에 쌓여요.</p>`}</div>
+    <details class="more"><summary><strong style="color:var(--ink)">학습한 가맹점 ${Object.keys(S.learned).length}개</strong> · 소분류 학습 ${Object.keys(S.learnedSub).length}개 · 눌러서 보기</summary>
+    <div class="list">${Object.entries(S.learned).map(([k, v]) => `<div class="row small" style="padding:6px 0;border-top:1px solid var(--line)"><span>${esc(k)} → ${esc(v[0])}${v[1] ? " · " + esc(v[1]) : ""}</span><span class="spacer"></span><button data-ldel="${esc(k)}" class="danger">잊기</button></div>`).join("") || `<p class="muted small">내역에서 분류를 고치면 여기에 쌓여요.</p>`}</div></details>
   </section>
   <section class="card">
     <h2>전체 다시 분류</h2>
@@ -752,6 +754,11 @@ window.addEventListener("hashchange", () => { const v = location.hash.slice(1); 
   try{ loadAll(); }catch(e){ toast("저장된 내역을 불러오지 못했어요."); }
   try{ if (allTx().length || S.settings.configured){ const mg = migrate(); if (mg){ saveAll(); toast(`새 버전 적용 · 다시 분류 ${mg.changed}건${mg.removed ? ` · 제외 계좌 ${mg.removed}건 정리` : ""}`); } } else S.settings.dataVersion = DATA_VERSION; }catch(e){ console.error(e); toast("새 버전 적용 중 문제가 생겼어요. 백업 파일로 복원해 주세요."); }
   try{ navigator.storage?.persist?.(); }catch(e){}
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator){
+    // 새 버전이 올라오면 앱을 열 때 바로 바꿔 끼우고 한 번만 새로고침
+    const had = !!navigator.serviceWorker.controller; let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !reloaded){ reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
+  }
   render();
 })();
